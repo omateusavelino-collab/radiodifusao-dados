@@ -1,7 +1,9 @@
 """Gera data/muns.json, data/prod.json e data/meta.json.
 
-- MAPA (muns.json): vem da tabela 'Outorgas Join Brasil' do BI (data/brasil.csv, ~30,8 mil estacoes, o mesmo total da
-  pagina "Outorgas Total Brasil"). Se data/brasil.csv nao existir, usa o metodo antigo (tabela de atos, data/outorgas.csv).
+- MAPA (muns.json): base = tabela 'Outorgas Join Brasil' do BI (data/brasil.csv, ~30,8 mil estacoes, o total da pagina
+  "Outorgas Total Brasil"), MAIS as estacoes que existem so na tabela de atos (data/outorgas.csv) e ainda nao entraram
+  na Brasil (hoje ~83: comunitarias autorizadas sem fase e uma AM). Para ficar igual ao BI: INCLUIR_SO_ATOS=0.
+  Se data/brasil.csv nao existir, usa o metodo antigo (so a tabela de atos).
 - PRODUCAO (prod.json): continua vindo da tabela de atos 'Outorgas Join Expansao' (data/outorgas.csv).
 """
 import datetime as dt, json, os, sys
@@ -17,6 +19,7 @@ FN = {"Comercial": 0, "Educativo": 1, "Educativo Público": 1, "Público": 2, "C
 # A regra antiga da planilha excluia -C0, -C5 e CE-01; na tabela Brasil so aparecem as -C5 (405 estacoes).
 # Para voltar a regra antiga: EXCLUIR_FASES='-(?:C0|C5|CE-01)$'
 EXCLUIR_FASES = os.environ.get("EXCLUIR_FASES", "")
+INCLUIR_SO_ATOS = os.environ.get("INCLUIR_SO_ATOS", "1") != "0"
 FLAGS = {  # descricao_processos -> indicador
     "novas_rtv": "Nova Outorga de RTV", "dig": "Digitalização TVD", "rtr": "Nova Outorga de RTR",
     "tv": "Nova Outorga de TV", "radio": "Nova Outorga de Rádio", "prim": "Primarização de Outorga",
@@ -60,6 +63,37 @@ def mapa_brasil(b, d):
     b["f"] = b.finalidade.map(FN).fillna(0).astype(int)
     b["y"] = b.ano.fillna(1900).astype(int).clip(lower=ANO_INI - 1) - (ANO_INI - 1)   # 0 = ate 2018
     return b.rename(columns={"uf": "UF", "municipio": "Municipio", "ibge": "Ibge"})[["Ibge", "UF", "Municipio", "s", "f", "y"]]
+
+
+def so_nos_atos(b, d):
+    """Estacoes que a tabela de atos tem e a Brasil nao: comunitarias (chave cnpj+municipio) e demais (chave Fistel,
+    ultima linha de fase valida). Servem para nao perder municipios/estacoes que o BI Brasil ainda nao trouxe."""
+    b = b.drop_duplicates("id")
+    ib = ibge7(b["ibge"])
+    # comunitarias
+    rc = d[d.Servico == "RADCOM"].copy()
+    rc["Ibge"] = ibge7(rc.Ibge)
+    rc["k"] = rc.cnpj.astype(str) + "|" + rc.Ibge
+    kb = set((b.cnpj.astype(str) + "|" + ib)[b.tipo == "Rádios Comunitárias"])
+    rc = rc[~rc.k.isin(kb)].sort_values("dt").groupby("k").head(1)
+    rc = rc.assign(s=0, f=3, ano=rc.dt.dt.year)
+    # demais servicos
+    o = d[d.Servico.isin(["FM", "OM", "RTVD", "GTVD", "RTRFM"]) & d.Fistel.notna()].copy()
+    o["valido"] = ~o["Status_state"].fillna("").str.contains(r"-(?:C0|C5|CE-01)$", regex=True)
+    primeira = o.groupby("Fistel").dt.min()
+    v = o[o.valido].sort_values(["dt", "id"], kind="stable").groupby("Fistel").tail(1)
+    v = v[~v.Fistel.isin(set(b.fistel.dropna()))].copy()
+    v["Ibge"] = ibge7(v.Ibge)
+    v["s"] = v.Servico.map(SV)
+    v["f"] = v.Finalidade.map(FN).fillna(0).astype(int)
+    v["ano"] = v.Fistel.map(primeira).dt.year
+    x = pd.concat([rc[["Ibge", "UF", "Municipio", "s", "f", "ano"]], v[["Ibge", "UF", "Municipio", "s", "f", "ano"]]],
+                  ignore_index=True)
+    x["ano"] = x.ano.where(x.ano <= HOJE.year)
+    x["y"] = x.ano.fillna(1900).astype(int).clip(lower=ANO_INI - 1) - (ANO_INI - 1)
+    print(f"Somadas da tabela de atos (nao estao na Brasil): {len(x)} estacoes "
+          f"({int((x.s == 0).sum())} comunitarias, {int((x.s != 0).sum())} outras)")
+    return x[["Ibge", "UF", "Municipio", "s", "f", "y"]]
 
 
 def mapa_antigo(d, rc_bi):
@@ -112,6 +146,8 @@ def main():
     brasil = ler("data/brasil.csv")
     if brasil is not None and len(brasil) >= 30000:
         a = mapa_brasil(brasil, d)
+        if INCLUIR_SO_ATOS:
+            a = pd.concat([a, so_nos_atos(brasil, d)], ignore_index=True)
     else:
         print("AVISO: data/brasil.csv ausente ou curto; usando o metodo antigo (tabela de atos).")
         a = mapa_antigo(d, rc_bi)
@@ -159,6 +195,17 @@ def main():
     meta = {"data_referencia": ref_bi, "gerado_em": HOJE.strftime("%Y-%m-%d"), "linhas_bi": int(len(d)),
             "estacoes": int(len(a)), "municipios": len(muns), "anos_mapa": ["Até 2018"] + [str(y) for y in anos],
             "rtv_estacoes": int(((a.s == 1)).sum()), "com_estacoes": int(((a.s == 0)).sum())}
+    # Campos que o BI nao tem. null = a pagina mostra "-". Para preencher sem mexer no codigo, crie data/fixos/impacto.json:
+    #   {"municipios_cobertos": 5000, "pessoas_atendidas": 123456789, "impacto_data_referencia": "2026-11-30"}
+    meta.update({"municipios_cobertos": None, "pessoas_atendidas": None, "impacto_data_referencia": None})
+    if os.path.exists("data/fixos/impacto.json"):
+        try:
+            extra = json.load(open("data/fixos/impacto.json", encoding="utf-8"))
+            for k in ("municipios_cobertos", "pessoas_atendidas", "impacto_data_referencia"):
+                if extra.get(k) is not None:
+                    meta[k] = extra[k]
+        except Exception as e:
+            print("AVISO: data/fixos/impacto.json ilegivel, ignorado:", e)
     for nome, obj in (("muns", muns), ("prod", prod), ("meta", meta)):
         with open(f"data/{nome}.json", "w", encoding="utf-8") as f:
             json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
