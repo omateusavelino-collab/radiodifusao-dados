@@ -1,0 +1,89 @@
+DIAGNOSTICO gerado em 2026-12-09 18:10 UTC
+
+TABELAS DO MODELO: Medidas, Data Atualização, rel_entidades_autorizadas, Migração AM para FM, Migração OC e OT para FM, Docs Hist-Outorgas, Outorgas Join Expansão, outorgas_SCR, IBGE, rep_srd_canal, rep_srd_radcomsl, Outorgas Join Brasil
+  'Outorgas Join' (nome que o extrair.py usava) existe? NAO
+  'Outorgas Join Expansão' existe? SIM
+DATA DE ATUALIZACAO DO BI: 2026-12-09
+MEDIDAS DO BI (totais do proprio BI):
+  Digitalização de Canais Analógicos: 7390
+  Novas Outorga RTVs: 22044
+  Novas outorgas de TVs: 1440
+  Novas outorgas de Rádios Comercial: 4568
+  Primarização de Outorgas: 402
+  Novas outorgas de rádios comunitárias: 5444
+  Novas outorgas de RTR: 811
+  Migração AM para FM: 1399
+  Migração OC e OT para FM: 10
+  Transferência de Outorgas: 1116
+  Renovação de Outorgas: 3206
+  Novas Consignações da União para o Serviço de RTV: 957
+  Novas Consignações da União para o Serviço de TV: 486
+  Novas outorgas de Rádios Educativa: 532
+  Novas outorgas de Rádios Pública: 296
+'Outorgas Join Brasil': total segundo o BI = 30780
+'Outorgas Join Brasil' baixada: 30841 linhas lidas -> data/diagnostico/brasil.csv
+
+== ANALISE DA TABELA BRASIL ==
+linhas no csv: 30841 | ids unicos: 30780 | fistel unicos: 30779 | duplicadas por id: 61
+total do BI: 30780 | ids unicos baixados: 30780 | diferenca: 0
+por Tipo:
+tipo
+Retransmissoras de TV        17740
+Rádios                        5687
+Rádios Comunitárias           5419
+Geradoras de TV               1123
+Retransmissoras de Rádios      811
+Tipo x Finalidade:
+finalidade                 Comercial  Comunitária  Educativo  Público
+tipo                                                                 
+Geradoras de TV                  325            0        209      589
+Retransmissoras de Rádios        590            0        195       26
+Retransmissoras de TV          12834            0       1409     3497
+Rádios                          4755            0        558      374
+Rádios Comunitárias                0         5419          0        0
+Fase (Status_state) mais frequentes:
+status
+TV-C4    15421
+3         4123
+FM-C4     3926
+TV-C1     1468
+TV-C2     1357
+FM-C2      935
+P          876
+1          498
+TV-C3      363
+FM-C7      323
+FM-C1      320
+AM-C4      218
+TV-C5      206
+FM-C5      196
+AM-C7      188
+AM-C2       99
+AM-C3       66
+FM-C3       61
+TV-C7       45
+AM-C1       38
+2           25
+FM-C8       22
+TV-C8        3
+AM-C5        3
+sem data_dou: 12006 | sem fistel: 0 | sem ibge: 0 | sem UF: 0
+data_licenc: 1956-05-28 a 2026-12-06 | data_dou: 1935-05-23 a 2026-12-04
+fases que o gerar_json.py trataria como invalidas (-C0, -C5, CE-01): 405
+
+== COMPARACAO COM O PAINEL (data/muns.json) ==
+servico                      painel hoje Brasil (BI)  diferenca
+Rádios Comunitárias                 5448        5419        -29
+Retransmissoras de TV              11516       17740       6224
+Retransmissoras de Rádios            810         811          1
+Geradoras de TV                     1017        1123        106
+Rádios                              5310        5687        377
+TOTAL                              24101       30780       6679
+municipios: painel 4843 | Brasil 5036 | so no Brasil 201 | so no painel 8
+estacoes do Brasil cujo Fistel NAO esta em data/outorgas.csv (por Tipo):
+tipo
+Retransmissoras de TV    6222
+Rádios Comunitárias      5419
+Rádios                    292
+Geradoras de TV            92
+fistel de data/outorgas.csv que NAO estao no Brasil: 12544

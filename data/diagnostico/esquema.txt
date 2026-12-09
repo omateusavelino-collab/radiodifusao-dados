@@ -1,0 +1,191 @@
+TABELA: Medidas
+    [medida] Digitalização de Canais Analógicos
+    [medida] Novas Outorga RTVs
+    [medida] Novas outorgas de TVs
+    [medida] Novas outorgas de Rádios Comercial
+    [medida] Primarização de Outorgas
+    [medida] Novas outorgas de rádios comunitárias
+    [medida] Novas outorgas de RTR
+    [medida] Migração AM para FM
+    [medida] Migração OC e OT para FM
+    [medida] Transferência de Outorgas
+    [medida] Renovação de Outorgas
+    [medida] Novas Consignações da União para o Serviço de RTV
+    [medida] Novas Consignações da União para o Serviço de TV
+    [medida] Novas outorgas de Rádios Educativa
+    [medida] Novas outorgas de Rádios Pública
+
+TABELA: Data Atualização
+    [coluna] Data Atualização
+
+TABELA: rel_entidades_autorizadas
+    [coluna] UF
+    [coluna] cnpj
+    [coluna] Servico
+    [coluna] Origem
+    [coluna] Ibge
+    [coluna] Municipio
+    [coluna] Entidade
+    [coluna] Data_DOU_Documento
+    [coluna] Finalidade
+    [coluna] Processo
+    [coluna] Status_state
+    [coluna] DescricaoRazao
+
+TABELA: Migração AM para FM
+    [coluna] UF
+    [coluna] Municipio
+    [coluna] Entidade
+    [coluna] Data_DOU_Documento
+    [coluna] Ibge
+    [coluna] Servico
+    [coluna] Origem
+    [coluna] Processo
+    [coluna] cnpj
+    [coluna] DescricaoRazao
+
+TABELA: Migração OC e OT para FM
+    [coluna] UF
+    [coluna] Municipio
+    [coluna] Entidade
+    [coluna] Data_DOU_Documento
+    [coluna] Servico
+    [coluna] Origem
+    [coluna] cnpj
+    [coluna] Processo
+    [coluna] DescricaoRazao
+
+TABELA: Docs Hist-Outorgas
+    [coluna] Origem
+    [coluna] id
+    [coluna] NumDocumento
+    [coluna] Fistel
+    [coluna] Processo
+    [coluna] Ibge
+    [coluna] UF
+    [coluna] Municipio
+    [coluna] cnpj
+    [coluna] Entidade
+    [coluna] Servico
+    [coluna] Finalidade
+    [coluna] Status_state
+    [coluna] Status_Valido
+    [coluna] DescricaoRazao
+    [coluna] DescricaoTipoDocumento
+    [coluna] Data_DOU_Documento
+    [coluna] CodOrgao
+    [coluna] dt_referencia
+    [coluna] Digitalizacao TVD
+    [coluna] Novas Outorgas de RTV
+    [coluna] Novas Outorgas de RTR
+    [coluna] Novas outorgas de TVs
+    [coluna] Novas outorgas de Rádios
+    [coluna] Primarização de Outorgas
+    [coluna] Transferência
+    [coluna] Renovação
+    [coluna] Novas Consignações da União para o Serviço de RTV
+    [coluna] Novas Consignações da União para o Serviço de TV
+
+TABELA: Outorgas Join Expansão
+    [coluna] Origem
+    [coluna] id
+    [coluna] NumDocumento
+    [coluna] Fistel
+    [coluna] Processo
+    [coluna] Ibge
+    [coluna] UF
+    [coluna] Municipio
+    [coluna] cnpj
+    [coluna] Entidade
+    [coluna] Servico
+    [coluna] Finalidade
+    [coluna] Status_state
+    [coluna] Status_Valido
+    [coluna] DescricaoRazao
+    [coluna] DescricaoTipoDocumento
+    [coluna] Data_DOU_Documento
+    [coluna] CodOrgao
+    [coluna] dt_referencia
+    [coluna] Novas Outorgas de RTV
+    [coluna] Digitalizacao TVD
+    [coluna] Novas Outorgas de RTR
+    [coluna] Novas outorgas de TVs
+    [coluna] Novas outorgas de Rádios
+    [coluna] Primarização de Outorgas
+    [coluna] Ano Data_DOU_Documento
+    [coluna] descricao_processos
+    [coluna] Mês Data_DOU_Documento
+    [coluna] Transferência
+    [coluna] Renovação
+    [coluna] Novas Consignações da União para o Serviço de RTV
+    [coluna] Novas Consignações da União para o Serviço de TV
+
+TABELA: outorgas_SCR
+    [coluna] #_id
+    [coluna] srd_planobasico_CodMunicipio
+    [coluna] srd_planobasico_SiglaUF
+    [coluna] srd_planobasico_NomeMunicipio
+    [coluna] licensee
+    [coluna] cnpj
+    [coluna] NumCanal
+    [coluna] SiglaServico
+    [coluna] Finalidade
+    [coluna] NumFistel
+    [coluna] Status_state
+    [coluna] Data Licenciamento Ajustada
+
+TABELA: IBGE
+    [coluna] NIVEL
+    [coluna] CODIGO_VALOR
+    [coluna] CODIGO_TXT
+    [coluna] NOME_GERAL
+    [coluna] UF
+    [coluna] NOME_UF
+    [coluna] pop_2019
+    [coluna] FX_FRONTEIRA
+    [coluna] REGIAO
+    [coluna] pop_2022
+
+TABELA: rep_srd_canal
+    [coluna] SiglaServico
+    [coluna] srd_planobasico_SiglaUF
+    [coluna] srd_planobasico_NomeMunicipio
+    [coluna] NumCanal
+    [coluna] Status_state
+    [coluna] cnpj
+    [coluna] licensee
+    [coluna] NumFistel
+    [coluna] srd_planobasico_CodMunicipio
+    [coluna] Data Licenciamento Ajustada
+    [coluna] Finalidade
+    [coluna] #_id
+
+TABELA: rep_srd_radcomsl
+    [coluna] cnpj
+    [coluna] licensee
+    [coluna] srd_planobasico_NomeMunicipio
+    [coluna] srd_planobasico_CodMunicipio
+    [coluna] srd_planobasico_SiglaUF
+    [coluna] NumFistel
+    [coluna] NumCanal
+    [coluna] Status_state
+    [coluna] Data Licenciamento Ajustada
+    [coluna] SiglaServico
+    [coluna] Finalidade
+    [coluna] #_id
+
+TABELA: Outorgas Join Brasil
+    [coluna] #_id
+    [coluna] srd_planobasico_CodMunicipio
+    [coluna] srd_planobasico_SiglaUF
+    [coluna] srd_planobasico_NomeMunicipio
+    [coluna] licensee
+    [coluna] cnpj
+    [coluna] NumCanal
+    [coluna] SiglaServico
+    [coluna] Finalidade
+    [coluna] NumFistel
+    [coluna] Status_state
+    [coluna] Data Licenciamento Ajustada
+    [coluna] Tipo
+    [coluna] Outorgas Join Expansão.Data_DOU_Documento
