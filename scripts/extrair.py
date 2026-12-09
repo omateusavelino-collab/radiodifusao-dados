@@ -1,7 +1,8 @@
 """Extrai a tabela 'Outorgas Join' do Power BI publico e grava data/outorgas.csv.
 
 Uso: python scripts/extrair.py
-Variaveis opcionais: PAGINA (linhas por pagina, padrao 500), MIN_LINHAS (trava de seguranca, padrao 30000).
+Variaveis opcionais: PAGINA (linhas por pagina, padrao 500), MIN_LINHAS (trava de seguranca, padrao 30000),
+ENTIDADE (forca o nome da tabela do BI).
 """
 import csv, datetime as dt, json, os, sys, time
 import requests
@@ -9,7 +10,10 @@ import requests
 URL = "https://wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/querydata?synchronous=true"
 CHAVE = "2d09cc1b-8d9c-4a05-9ab9-37250382de09"
 MODEL_ID = 6865363
-ENTIDADE = "Outorgas Join"
+# No BI novo a tabela se chama "Outorgas Join Expansão" (a antiga "Outorgas Join" nao existe mais no modelo).
+# O script tenta o nome novo e, se o BI recusar, volta ao antigo.
+ENTIDADES = [os.environ["ENTIDADE"]] if os.environ.get("ENTIDADE") else ["Outorgas Join Expansão", "Outorgas Join"]
+ENTIDADE = ENTIDADES[0]
 
 # colunas que ja vimos na tabela do relatorio
 BASE = ["cnpj", "Entidade", "UF", "Municipio", "Processo", "DescricaoRazao", "Data_DOU_Documento",
@@ -35,7 +39,8 @@ def ref(c, fonte="o"):
     return {"Column": {"Expression": {"SourceRef": {"Source": fonte}}, "Property": c}}
 
 
-def montar_corpo(cols, restart=None, entidade=ENTIDADE, filtro=True, ordenar="UF"):
+def montar_corpo(cols, restart=None, entidade=None, filtro=True, ordenar="UF"):
+    entidade = entidade or ENTIDADE
     q = {"Version": 2, "From": [{"Name": "o", "Entity": entidade, "Type": 0}],
          "Select": [dict(ref(c), Name=f"{entidade}.{c}", NativeReferenceName=c) for c in cols]}
     if filtro and "descricao_processos" in cols:
@@ -185,16 +190,25 @@ def baixar(cols):
     return linhas
 
 
+def baixar_com_fallback():
+    """Tenta cada nome de tabela; em cada um, tenta com e sem as colunas opcionais."""
+    global ENTIDADE
+    erros = []
+    for ent in ENTIDADES:
+        ENTIDADE = ent
+        print(f"Tabela do BI: '{ent}'", flush=True)
+        for cols in (BASE + OPCIONAIS, BASE):
+            try:
+                return cols, baixar(cols)
+            except RuntimeError as e:
+                erros.append(f"{ent} ({len(cols)} colunas): {e}")
+                print("Falhou:", e, flush=True)
+    sys.exit("Nenhuma tentativa funcionou:\n" + "\n".join(erros))
+
+
 def main():
     os.makedirs("data", exist_ok=True)
-    cols = BASE + OPCIONAIS
-    try:
-        linhas = baixar(cols)
-    except RuntimeError as e:
-        print("Falhou com colunas opcionais:", e)
-        print("Tentando de novo so com as colunas basicas (sem Fistel/Ibge).")
-        cols = BASE
-        linhas = baixar(cols)
+    cols, linhas = baixar_com_fallback()
     if len(linhas) < MIN_LINHAS:
         sys.exit(f"Poucas linhas ({len(linhas)} < {MIN_LINHAS}). Nada foi gravado para nao sobrescrever os dados bons.")
     tmp = "data/outorgas.csv.tmp"
