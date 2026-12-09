@@ -1,0 +1,207 @@
+TABELA: Medidas
+
+TABELA: Data Atualização
+    Data Atualização
+
+TABELA: rel_entidades_autorizadas
+    UF
+    cnpj
+    Servico
+    Origem
+    Ibge
+    Municipio
+    Entidade
+    Data_DOU_Documento
+    Finalidade
+    Processo
+    Status_state
+    DescricaoRazao
+
+TABELA: Migração AM para FM
+    UF
+    Municipio
+    Entidade
+    Data_DOU_Documento
+    Ibge
+    Servico
+    Origem
+    Processo
+    cnpj
+    DescricaoRazao
+
+TABELA: Migração OC e OT para FM
+    UF
+    Municipio
+    Entidade
+    Data_DOU_Documento
+    Servico
+    Origem
+    cnpj
+    Processo
+    DescricaoRazao
+
+TABELA: Docs Hist-Outorgas
+    Origem
+    id
+    NumDocumento
+    Fistel
+    Processo
+    Ibge
+    UF
+    Municipio
+    cnpj
+    Entidade
+    Servico
+    Finalidade
+    Status_state
+    Status_Valido
+    DescricaoRazao
+    DescricaoTipoDocumento
+    Data_DOU_Documento
+    CodOrgao
+    dt_referencia
+    Digitalizacao TVD
+    Novas Outorgas de RTV
+    Novas Outorgas de RTR
+    Novas outorgas de TVs
+    Novas outorgas de Rádios
+    Primarização de Outorgas
+    Transferência
+    Renovação
+    Novas Consignações da União para o Serviço de RTV
+    Novas Consignações da União para o Serviço de TV
+
+TABELA: Outorgas Join Expansão
+    Origem
+    id
+    NumDocumento
+    Fistel
+    Processo
+    Ibge
+    UF
+    Municipio
+    cnpj
+    Entidade
+    Servico
+    Finalidade
+    Status_state
+    Status_Valido
+    DescricaoRazao
+    DescricaoTipoDocumento
+    Data_DOU_Documento
+    CodOrgao
+    dt_referencia
+    Novas Outorgas de RTV
+    Digitalizacao TVD
+    Novas Outorgas de RTR
+    Novas outorgas de TVs
+    Novas outorgas de Rádios
+    Primarização de Outorgas
+    Ano Data_DOU_Documento
+    descricao_processos
+    Mês Data_DOU_Documento
+    Transferência
+    Renovação
+    Novas Consignações da União para o Serviço de RTV
+    Novas Consignações da União para o Serviço de TV
+
+TABELA: outorgas_SCR
+    #_id
+    srd_planobasico_CodMunicipio
+    srd_planobasico_SiglaUF
+    srd_planobasico_NomeMunicipio
+    licensee
+    cnpj
+    NumCanal
+    SiglaServico
+    Finalidade
+    NumFistel
+    Status_state
+    Data Licenciamento Ajustada
+
+TABELA: IBGE
+    NIVEL
+    CODIGO_VALOR
+    CODIGO_TXT
+    NOME_GERAL
+    UF
+    NOME_UF
+    pop_2019
+    FX_FRONTEIRA
+    REGIAO
+    pop_2022
+
+TABELA: rep_srd_canal
+    SiglaServico
+    srd_planobasico_SiglaUF
+    srd_planobasico_NomeMunicipio
+    NumCanal
+    Status_state
+    cnpj
+    licensee
+    NumFistel
+    srd_planobasico_CodMunicipio
+    Data Licenciamento Ajustada
+    Finalidade
+    #_id
+
+TABELA: rep_srd_radcomsl
+    cnpj
+    licensee
+    srd_planobasico_NomeMunicipio
+    srd_planobasico_CodMunicipio
+    srd_planobasico_SiglaUF
+    NumFistel
+    NumCanal
+    Status_state
+    Data Licenciamento Ajustada
+    SiglaServico
+    Finalidade
+    #_id
+
+TABELA: Outorgas Join Brasil
+    #_id
+    srd_planobasico_CodMunicipio
+    srd_planobasico_SiglaUF
+    srd_planobasico_NomeMunicipio
+    licensee
+    cnpj
+    NumCanal
+    SiglaServico
+    Finalidade
+    NumFistel
+    Status_state
+    Data Licenciamento Ajustada
+    Tipo
+    Docs Hist-Outorgas PDB.Data_DOU_Documento
+
+TABELA: Docs Hist-Outorgas PDB
+    Origem
+    id
+    NumDocumento
+    Fistel
+    Processo
+    Ibge
+    UF
+    Municipio
+    cnpj
+    Entidade
+    Servico
+    Finalidade
+    Status_state
+    Status_Valido
+    DescricaoRazao
+    DescricaoTipoDocumento
+    Data_DOU_Documento
+    CodOrgao
+    dt_referencia
+    Novas Outorgas de RTV
+    Digitalizacao TVD
+    Novas Outorgas de RTR
+    Novas outorgas de TVs
+    Novas outorgas de Rádios
+    Primarização de Outorgas
+    Transferência
+    Renovação
+    Novas Consignações da União para o Serviço de RTV
+    Novas Consignações da União para o Serviço de TV
