@@ -46,6 +46,10 @@ jobs:
         if: steps.chk.outputs.pular != 'true'
         run: python scripts/extrair.py
 
+      - name: Baixar tabela Brasil (mapa)
+        if: steps.chk.outputs.pular != 'true'
+        run: python scripts/extrair_brasil.py
+
       - name: Gerar JSONs
         if: steps.chk.outputs.pular != 'true'
         run: python scripts/gerar_json.py
