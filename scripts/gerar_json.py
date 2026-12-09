@@ -49,6 +49,11 @@ def mapa_brasil(b, d):
     b["ibge"] = ibge7(b["ibge"])
     dou = pd.to_datetime(b.data_dou.astype(str).str[:10], format="%Y-%m-%d", errors="coerce")
     lic = pd.to_datetime(b.data_licenc.astype(str).str[:10], format="%Y-%m-%d", errors="coerce")
+    if dou.notna().mean() < 0.5:
+        # O BI perdeu a coluna do DOU na tabela Brasil: usa o 1o DOU do mesmo Fistel na tabela de atos (mesmo criterio do BI)
+        primeira = d[d.Fistel.notna()].groupby("Fistel").dt.min()
+        dou = dou.fillna(b.fistel.map(primeira))
+        print(f"AVISO: data_dou ausente em data/brasil.csv; completei pelo Fistel ({int(dou.notna().sum())} estacoes com DOU).")
     # RADCOM: o BI Brasil nao traz DOU; pega a data da tabela de atos
     rc = d[d.Servico == "RADCOM"].copy()
     rc["k"] = rc.cnpj.astype(str) + "|" + ibge7(rc.Ibge)
@@ -151,6 +156,11 @@ def main():
     else:
         print("AVISO: data/brasil.csv ausente ou curto; usando o metodo antigo (tabela de atos).")
         a = mapa_antigo(d, rc_bi)
+    pop_mun = {}
+    if brasil is not None and "pop_2022" in brasil.columns:
+        pm = brasil[["ibge", "pop_2022"]].dropna().drop_duplicates("ibge")
+        pm["ibge"] = ibge7(pm["ibge"])
+        pop_mun = {k: int(float(v)) for k, v in zip(pm["ibge"], pm["pop_2022"]) if str(v).replace(".", "", 1).isdigit()}
     muns = []
     for ib, g in a.groupby("Ibge"):
         nome = g.Municipio.dropna().mode()
@@ -197,13 +207,26 @@ def main():
             "rtv_estacoes": int(((a.s == 1)).sum()), "com_estacoes": int(((a.s == 0)).sum())}
     # Campos que o BI nao tem. null = a pagina mostra "-". Para preencher sem mexer no codigo, crie data/fixos/impacto.json:
     #   {"municipios_cobertos": 5000, "pessoas_atendidas": 123456789, "impacto_data_referencia": "2026-11-30"}
-    meta.update({"municipios_cobertos": None, "pessoas_atendidas": None, "impacto_data_referencia": None})
+    meta.update({"municipios_cobertos": None, "pessoas_atendidas": None, "impacto_data_referencia": None, "impacto_metodo": None})
+    # ESTIMATIVA do Impacto Social: soma da populacao (Censo 2022, IBGE) dos municipios com ao menos uma estacao.
+    # E um teto (o municipio todo conta, mesmo que o sinal nao chegue a toda a populacao). Usa data/fixos/impacto.json se existir.
+    if pop_mun:
+        com_pop = [m[0] for m in muns if m[0] in pop_mun]
+        sem_pop = [m[0] for m in muns if m[0] not in pop_mun]
+        meta["pessoas_atendidas"] = int(sum(pop_mun[i] for i in com_pop))
+        meta["impacto_data_referencia"] = ref_bi
+        meta["impacto_metodo"] = "estimativa_populacao"
+        print(f"Impacto Social (estimativa): {meta['pessoas_atendidas']} pessoas em {len(com_pop)} municipios; {len(sem_pop)} municipios sem populacao no BI ficaram de fora.")
+    else:
+        print("AVISO: sem populacao (pop_2022) em data/brasil.csv; Impacto Social fica '-'.")
     if os.path.exists("data/fixos/impacto.json"):
         try:
             extra = json.load(open("data/fixos/impacto.json", encoding="utf-8"))
             for k in ("municipios_cobertos", "pessoas_atendidas", "impacto_data_referencia"):
                 if extra.get(k) is not None:
                     meta[k] = extra[k]
+                    if k == "pessoas_atendidas":
+                        meta["impacto_metodo"] = None        # numero oficial informado pela area: sem a nota de estimativa
         except Exception as e:
             print("AVISO: data/fixos/impacto.json ilegivel, ignorado:", e)
     for nome, obj in (("muns", muns), ("prod", prod), ("meta", meta)):
