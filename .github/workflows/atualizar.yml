@@ -47,7 +47,9 @@ jobs:
         run: python scripts/extrair.py
 
       - name: Baixar tabela Brasil (mapa)
+        id: brasil
         if: steps.chk.outputs.pular != 'true'
+        continue-on-error: true      # se falhar, o resto segue com o ultimo data/brasil.csv bom; o aviso vermelho vem no fim
         run: python scripts/extrair_brasil.py
 
       - name: Gerar JSONs
@@ -63,3 +65,9 @@ jobs:
           git add data
           git diff --staged --quiet || git commit -m "Atualizacao $(date -u +%F)"
           git push
+
+      - name: Avisar se a tabela Brasil falhou
+        if: steps.chk.outputs.pular != 'true' && steps.brasil.outcome == 'failure'
+        run: |
+          echo "::error::A tabela Brasil nao foi baixada. Os JSONs foram gerados com o ultimo data/brasil.csv salvo (mapa defasado). Veja o passo 'Baixar tabela Brasil (mapa)'."
+          exit 1
