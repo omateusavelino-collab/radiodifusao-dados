@@ -6,8 +6,12 @@ Replica exatamente a consulta dos dois graficos da pagina (confirmado no HAR de 
   - "Processos Reenvio por ano" : mesma tabela,                         Tipo Atualizado = 'Reenvio', contagem de numero_processo por ano de data_envio
   (ano > 2019, igual ao filtro dos graficos)
 
+  - Cards "Proc. Enviados para casa civil" e "Proc. Reenviados para casa civil": contagem DISTINTA de processos no periodo todo
+    (total_enviados / total_reenvios). O mesmo processo reenviado em anos diferentes aparece em cada ano nos graficos,
+    por isso a soma dos anos (734) pode ser maior que o card (625).
+
 Saidas:
-  data/casa_civil.json              {"enviados": {"2020": 90, ...}, "reenvios": {...}, "atualizado_em": ...}
+  data/casa_civil.json              {"enviados": {"2020": 90, ...}, "reenvios": {...}, "total_enviados": 3118, "total_reenvios": 625, ...}
   data/casa_civil/enviados.csv, reenvios.csv, log
 Se algo falhar, NAO grava casa_civil.json (o painel segue com os valores anteriores).
 
@@ -37,6 +41,7 @@ ANTIGO = {"enviados": {2020: 90, 2021: 149, 2022: 323, 2023: 363, 2024: 748, 202
           "reenvios": {2020: 58, 2021: 127, 2022: 55, 2023: 390, 2024: 77, 2025: 13, 2026: 14}}
 # Function do BI: 5 = grafico "Enviados" (contagem distinta); 2 = grafico "Reenvio" (contagem)
 CONSULTAS = [("enviados", "Envio", 5), ("reenvios", "Reenvio", 2)]
+CARDS = [("total_enviados", "Envio", "273f47dd1a7c249e6dd5"), ("total_reenvios", "Reenvio", "9e587ca338568ba4910c")]
 
 
 def http(metodo, url, corpo=None, tentativas=3):
@@ -113,6 +118,61 @@ def num(v):
     return int(float(v))
 
 
+def corpo_total(model_id, dataset_id, tipo, visual_id):
+    """Card (sem agrupar): contagem distinta de numero_processo, data_envio > 31/12/ANO_MIN, no Tipo informado."""
+    q = {"Version": 2,
+         "From": [{"Name": "c", "Entity": "Casa Civil Todos os Envios", "Type": 0}],
+         "Select": [{"Aggregation": {"Expression": {"Column": {"Expression": {"SourceRef": {"Source": "c"}}, "Property": "numero_processo"}},
+                                     "Function": 2},
+                     "Name": "Min(Casa Civil Todos os Envios.numero_processo)", "NativeReferenceName": "Contagem de numero_processo"}],
+         "Where": [{"Condition": {"Comparison": {"ComparisonKind": 1,
+                                                  "Left": {"Column": {"Expression": {"SourceRef": {"Source": "c"}}, "Property": "data_envio"}},
+                                                  "Right": {"DateSpan": {"Expression": {"Literal": {"Value": f"datetime'{ANO_MIN}-12-31T00:00:00'"}}, "TimeUnit": 5}}}}},
+                   {"Condition": {"In": {"Expressions": [{"Column": {"Expression": {"SourceRef": {"Source": "c"}}, "Property": "Tipo Atualizado"}}],
+                                         "Values": [[{"Literal": {"Value": f"'{tipo}'"}}]]}}}]}
+    cmd = {"Query": q, "Binding": {"Primary": {"Groupings": [{"Projections": [0]}]}, "Version": 1}, "ExecutionMetricsKind": 1}
+    consulta = {"Query": {"Commands": [{"SemanticQueryDataShapeCommand": cmd}]}, "QueryId": ""}
+    if dataset_id:
+        consulta["ApplicationContext"] = {"DatasetId": dataset_id, "Sources": [{"ReportId": "b905b135-7c4a-44a3-9f8b-341ad2370ec3", "VisualId": visual_id}]}
+    return {"version": "1.0.0", "queries": [consulta], "cancelQueries": [], "modelId": model_id}
+
+
+def ler_total(ds):
+    """Resposta de card: DM0[0].M0 (ou C[0])."""
+    linhas = (ds.get("PH") or [{}])[0].get("DM0") or []
+    if not linhas:
+        return None
+    v = linhas[0].get("M0", (linhas[0].get("C") or [None])[0])
+    return None if v is None else num(v)
+
+
+def corpo_data_ref(model_id, dataset_id):
+    """Cabecalho "Data de Referencia" do BI: tabela 'Data Referencia', coluna Data (mesma consulta do navegador)."""
+    sub = {"Version": 2, "From": [{"Name": "d", "Entity": "Data Referência", "Type": 0}],
+           "Select": [{"Column": {"Expression": {"SourceRef": {"Source": "d"}}, "Property": "Data"}, "Name": "Data Referência.Data"}],
+           "OrderBy": [{"Direction": 1, "Expression": {"Column": {"Expression": {"SourceRef": {"Source": "d"}}, "Property": "Data"}}}]}
+    q = {"Version": 2, "From": [{"Name": "q", "Expression": {"Subquery": {"Query": sub}}, "Type": 2}],
+         "Select": [{"Min": {"Expression": {"Column": {"Expression": {"SourceRef": {"Source": "q"}}, "Property": "Data Referência.Data"}}, "IncludeAllTypes": 1},
+                     "Name": "Min(expr.Data Referência.Data)"}]}
+    cmd = {"Query": q, "Binding": {"Primary": {"Groupings": [{"Projections": [0]}]}, "Version": 1}, "ExecutionMetricsKind": 1}
+    consulta = {"Query": {"Commands": [{"SemanticQueryDataShapeCommand": cmd}]}, "QueryId": ""}
+    if dataset_id:
+        consulta["ApplicationContext"] = {"DatasetId": dataset_id, "Sources": [{"ReportId": "b905b135-7c4a-44a3-9f8b-341ad2370ec3", "VisualId": "8e98b3375b6c7119aa1c"}]}
+    return {"version": "1.0.0", "queries": [consulta], "cancelQueries": [], "modelId": model_id}
+
+
+def ler_data(ds):
+    """Resposta da data de referencia: milissegundos desde 1970 em DM0/DM1 (M0 ou C[0]). Devolve 'AAAA-MM-DD'."""
+    for chave in ("DM0", "DM1"):
+        linhas = (ds.get("PH") or [{}])[0].get(chave) or []
+        if linhas:
+            v = linhas[0].get("M0", (linhas[0].get("C") or [None])[0])
+            if v is not None:
+                v = num(v)
+                return (dt.datetime(1970, 1, 1) + dt.timedelta(milliseconds=v)).strftime("%Y-%m-%d")
+    return None
+
+
 def main():
     os.makedirs(SAIDA, exist_ok=True)
     rel, host, erros = None, None, []
@@ -144,11 +204,31 @@ def main():
             w = csv.writer(f); w.writerow(["ano", chave]); w.writerows(sorted(serie[chave].items()))
         print(f"  {chave}: {serie[chave]}", flush=True)
 
+    totais = {}
+    for chave, tipo, vid in CARDS:
+        try:
+            j = http("POST", f"https://{host}/public/reports/querydata?synchronous=true", corpo_total(model_id, dataset_id, tipo, vid))
+            totais[chave] = ler_total(j["results"][0]["result"]["data"]["dsr"]["DS"][0])
+        except Exception as e:                      # o card e um complemento: sem ele o painel soma os anos
+            print(f"  aviso: nao consegui o card {chave}: {e}", flush=True)
+            totais[chave] = None
+        print(f"  {chave} (processos distintos): {totais[chave]}", flush=True)
+
+    ref_bi = None
+    try:
+        j = http("POST", f"https://{host}/public/reports/querydata?synchronous=true", corpo_data_ref(model_id, dataset_id))
+        ref_bi = ler_data(j["results"][0]["result"]["data"]["dsr"]["DS"][0])
+    except Exception as e:                      # complemento: sem ele o painel usa a data da extracao
+        print(f"  aviso: nao consegui a data de referencia do BI: {e}", flush=True)
+    print(f"  data de referencia do BI: {ref_bi}", flush=True)
+
     anos = sorted(set(serie["enviados"]) | set(serie["reenvios"]))
     if len(anos) < 2:
         sys.exit(f"Resposta com menos de 2 anos ({anos}); nao gravei {DESTINO}.")
     out = {"atualizado_em": dt.date.today().isoformat(), "ultima_atualizacao_bi": modelo.get("LastRefreshTime"),
            "visual": "Processos Enviados / Reenvio por ano", "forma": "consulta-direta",
+           "data_referencia_bi": ref_bi,
+           "total_enviados": totais.get("total_enviados"), "total_reenvios": totais.get("total_reenvios"),
            "enviados": {str(a): serie["enviados"].get(a, 0) for a in anos},
            "reenvios": {str(a): serie["reenvios"].get(a, 0) for a in anos}}
     with open(DESTINO + ".tmp", "w", encoding="utf-8") as f:
