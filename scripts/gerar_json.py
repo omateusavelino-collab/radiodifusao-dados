@@ -1,8 +1,8 @@
 """Gera data/muns.json, data/prod.json e data/meta.json.
 
 - MAPA (muns.json): base = tabela 'Outorgas Join Brasil' do BI (data/brasil.csv, ~30,8 mil estacoes, o total da pagina
-  "Outorgas Total Brasil"), MAIS as estacoes que existem so na tabela de atos (data/outorgas.csv) e ainda nao entraram
-  na Brasil (hoje ~83: comunitarias autorizadas sem fase e uma AM). Para ficar igual ao BI: INCLUIR_SO_ATOS=0.
+  "Outorgas Total Brasil"). Por padrao o total e IGUAL ao do BI. Para somar tambem as estacoes que existem so na
+  tabela de atos (data/outorgas.csv) e ainda nao entraram na Brasil (hoje ~105 comunitarias): INCLUIR_SO_ATOS=1.
   Se data/brasil.csv nao existir, usa o metodo antigo (so a tabela de atos).
 - PRODUCAO (prod.json): continua vindo da tabela de atos 'Outorgas Join Expansao' (data/outorgas.csv).
 """
@@ -19,7 +19,7 @@ FN = {"Comercial": 0, "Educativo": 1, "Educativo Público": 1, "Público": 2, "C
 # A regra antiga da planilha excluia -C0, -C5 e CE-01; na tabela Brasil so aparecem as -C5 (405 estacoes).
 # Para voltar a regra antiga: EXCLUIR_FASES='-(?:C0|C5|CE-01)$'
 EXCLUIR_FASES = os.environ.get("EXCLUIR_FASES", "")
-INCLUIR_SO_ATOS = os.environ.get("INCLUIR_SO_ATOS", "1") != "0"
+INCLUIR_SO_ATOS = os.environ.get("INCLUIR_SO_ATOS", "0") != "0"
 FLAGS = {  # descricao_processos -> indicador
     "novas_rtv": "Nova Outorga de RTV", "dig": "Digitalização TVD", "rtr": "Nova Outorga de RTR",
     "tv": "Nova Outorga de TV", "radio": "Nova Outorga de Rádio", "prim": "Primarização de Outorga",
