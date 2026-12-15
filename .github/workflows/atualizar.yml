@@ -70,6 +70,7 @@ jobs:
           date -u +%F > data/ultima_execucao.txt
           git add data
           git diff --staged --quiet || git commit -m "Atualizacao $(date -u +%F)"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME:-main}"   # se alguem commitou durante a execucao
           git push
 
       - name: Avisar se a tabela Brasil falhou
@@ -81,5 +82,5 @@ jobs:
       - name: Avisar se o BI da Casa Civil falhou
         if: steps.chk.outputs.pular != 'true' && steps.casacivil.outcome == 'failure'
         run: |
-          echo "::error::Os encaminhamentos da Casa Civil nao foram baixados. O painel segue com os valores anteriores. Veja o passo 'Baixar encaminhamentos (BI da Casa Civil)' e data/casa_civil/catalogo.txt."
+          echo "::error::Os encaminhamentos da Casa Civil nao foram baixados. O painel segue com os valores anteriores. Veja o passo 'Baixar encaminhamentos (BI da Casa Civil)' e o log do passo."
           exit 1
