@@ -70,6 +70,7 @@ TABELA: Docs Hist-Outorgas
     Renovação
     Novas Consignações da União para o Serviço de RTV
     Novas Consignações da União para o Serviço de TV
+    processo_PDB
 
 TABELA: Outorgas Join Expansão
     Origem
@@ -104,6 +105,7 @@ TABELA: Outorgas Join Expansão
     Renovação
     Novas Consignações da União para o Serviço de RTV
     Novas Consignações da União para o Serviço de TV
+    processo_PDB
 
 TABELA: outorgas_SCR
     #_id
