@@ -52,6 +52,12 @@ jobs:
         continue-on-error: true      # se falhar, o resto segue com o ultimo data/brasil.csv bom; o aviso vermelho vem no fim
         run: python scripts/extrair_brasil.py
 
+      - name: Baixar encaminhamentos (BI da Casa Civil)
+        id: casacivil
+        if: steps.chk.outputs.pular != 'true'
+        continue-on-error: true      # se falhar, o painel segue com os valores anteriores; o aviso vermelho vem no fim
+        run: python scripts/extrair_casa_civil.py
+
       - name: Gerar JSONs
         if: steps.chk.outputs.pular != 'true'
         run: python scripts/gerar_json.py
@@ -70,4 +76,10 @@ jobs:
         if: steps.chk.outputs.pular != 'true' && steps.brasil.outcome == 'failure'
         run: |
           echo "::error::A tabela Brasil nao foi baixada. Os JSONs foram gerados com o ultimo data/brasil.csv salvo (mapa defasado). Veja o passo 'Baixar tabela Brasil (mapa)'."
+          exit 1
+
+      - name: Avisar se o BI da Casa Civil falhou
+        if: steps.chk.outputs.pular != 'true' && steps.casacivil.outcome == 'failure'
+        run: |
+          echo "::error::Os encaminhamentos da Casa Civil nao foram baixados. O painel segue com os valores anteriores. Veja o passo 'Baixar encaminhamentos (BI da Casa Civil)' e data/casa_civil/catalogo.txt."
           exit 1
