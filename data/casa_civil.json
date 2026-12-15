@@ -3,6 +3,9 @@
  "ultima_atualizacao_bi": "2026-12-15T11:52:37.383",
  "visual": "Processos Enviados / Reenvio por ano",
  "forma": "consulta-direta",
+ "data_referencia_bi": "2026-12-14",
+ "total_enviados": 3118,
+ "total_reenvios": 625,
  "enviados": {
   "2020": 90,
   "2021": 149,
