@@ -199,6 +199,20 @@ def main():
     prod = {"anos": anos, "nov": serie(d.novas_rtv), "dig": serie(d.dig), "P": P,
             "parcial": {"ano": ano_atual, "ate_mes": ultimo_mes}}
 
+    # Encaminhamentos (Casa Civil): serie por ano extraida do BI da Casa Civil por extrair_casa_civil.py.
+    # Se o arquivo nao existir, o painel usa os valores que a area informou (digitados no HTML).
+    if os.path.exists("data/casa_civil.json"):
+        try:
+            cc = json.load(open("data/casa_civil.json", encoding="utf-8"))
+            prod["enc"] = {"env": {k: int(v) for k, v in cc.get("enviados", {}).items()},
+                           "ree": {k: int(v) for k, v in cc.get("reenvios", {}).items()},
+                           "tot": {"env": cc.get("total_enviados"), "ree": cc.get("total_reenvios")},
+                           "ref": cc.get("data_referencia_bi"),
+                           "atualizado_em": cc.get("atualizado_em")}
+            print("Encaminhamentos (Casa Civil) incluidos em prod.json:", cc.get("visual"))
+        except Exception as e:
+            print("AVISO: data/casa_civil.json ilegivel, ignorado:", e)
+
     ref_bi = open("data/data_bi.txt").read().strip() if os.path.exists("data/data_bi.txt") else ""
     if not ref_bi[:4].isdigit():
         ref_bi = HOJE.strftime("%Y-%m-%d")
