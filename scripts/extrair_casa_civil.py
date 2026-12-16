@@ -110,12 +110,22 @@ def corpo(model_id, dataset_id, tipo, funcao, mensal=False):
 
 
 def decodificar(ds, n=2):
-    """Formato compacto do BI -> lista de linhas [col0, col1, ...]. Trata repeticao (R) e nulos (O)."""
+    """Formato compacto do BI -> lista de linhas [col0, col1, ...].
+    Trata repeticao (R), nulos (O) e DICIONARIO de valores: textos (ex.: nome do mes) vem como
+    indice em ds['ValueDicts'][DN], com o mapa coluna->DN descrito em 'S' (na 1a linha)."""
     pH = ds.get("PH") or []
     if not pH:
         return []
+    dm = pH[0].get("DM0", [])
+    dicts = ds.get("ValueDicts") or {}
+    dn = [None] * n
+    for row in dm:
+        if "S" in row:
+            for i, col in enumerate(row["S"][:n]):
+                dn[i] = col.get("DN")
+            break
     anterior, saida = [None] * n, []
-    for row in pH[0].get("DM0", []):
+    for row in dm:
         c, r, nulo, k, atual = list(row.get("C", [])), row.get("R", 0), row.get("\u00d8", 0), 0, []
         for i in range(n):
             if r & (1 << i):
@@ -125,6 +135,9 @@ def decodificar(ds, n=2):
             else:
                 v = c[k] if k < len(c) else None
                 k += 1
+                if dn[i] and dn[i] in dicts and isinstance(v, int):
+                    lista = dicts[dn[i]]
+                    v = lista[v] if 0 <= v < len(lista) else v
             atual.append(v)
         anterior = atual
         saida.append(atual)
@@ -169,10 +182,11 @@ def serie_anual(linhas):
 def serie_mensal(linhas):
     """-> {ano: [12 valores]}. Levanta ValueError se algum mes nao for reconhecido."""
     out = {}
+    base0 = any(isinstance(m, int) and m == 0 for _, m, _ in linhas)  # mes numerico 0..11
     for a, m, v in linhas:
         if a is None or v is None:
             continue
-        mm = mes_num(m)
+        mm = (m + 1) if (base0 and isinstance(m, int)) else mes_num(m)
         if mm is None:
             raise ValueError(f"mes nao reconhecido: {m!r}")
         out.setdefault(num(a), [0] * 12)[mm - 1] += num(v)
