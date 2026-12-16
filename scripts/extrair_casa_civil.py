@@ -1,23 +1,23 @@
 """Extrai os ENCAMINHAMENTOS (processos enviados e reenvios a Casa Civil) do Power BI publico da Casa Civil
 (relatorio "processos_SEI_casa_civil_Externo", pagina "Processos Casa Civil").
 
-Replica exatamente a consulta dos dois graficos da pagina (confirmado no HAR de 15/12/2026):
-  - "Processos Enviados por ano": tabela 'Casa Civil Todos os Envios', Tipo Atualizado = 'Envio',   contagem de numero_processo por ano de data_envio
-  - "Processos Reenvio por ano" : mesma tabela,                         Tipo Atualizado = 'Reenvio', contagem de numero_processo por ano de data_envio
-  (ano > 2019, igual ao filtro dos graficos)
+Replica a consulta dos dois graficos da pagina (confirmado no HAR de 15/12/2026):
+ - "Processos Enviados por ano": tabela 'Casa Civil Todos os Envios', Tipo Atualizado = 'Envio',   contagem de numero_processo por ano de data_envio
+ - "Processos Reenvio por ano" : mesma tabela,                         Tipo Atualizado = 'Reenvio', contagem de numero_processo por ano de data_envio
+ (ano > 2019, igual ao filtro dos graficos)
 
-  - Cards "Proc. Enviados para casa civil" e "Proc. Reenviados para casa civil": contagem DISTINTA de processos no periodo todo
-    (total_enviados / total_reenvios). O mesmo processo reenviado em anos diferentes aparece em cada ano nos graficos,
-    por isso a soma dos anos (734) pode ser maior que o card (625).
+NOVO: a mesma consulta, agora no nivel Ano > Mes da hierarquia de datas de data_envio, para o "Ritmo mensal" do painel.
 
 Saidas:
-  data/casa_civil.json              {"enviados": {"2020": 90, ...}, "reenvios": {...}, "total_enviados": 3118, "total_reenvios": 625, ...}
-  data/casa_civil/enviados.csv, reenvios.csv, log
-Se algo falhar, NAO grava casa_civil.json (o painel segue com os valores anteriores).
+ data/casa_civil.json   {"enviados": {"2020": 90, ...}, "reenvios": {...},
+                         "enviados_mes": {"2026": [jan..dez]}, "reenvios_mes": {...}, "atualizado_em": ...}
+ data/casa_civil/enviados.csv, reenvios.csv, enviados_mes.csv, reenvios_mes.csv, log.txt
+Se a consulta ANUAL falhar, NAO grava casa_civil.json (o painel segue com os valores anteriores).
+Se so a consulta MENSAL falhar, grava os totais anuais normalmente e avisa no log (sem as chaves *_mes).
 
 Variaveis opcionais: CHAVE_CC, HOST_CC, ANO_MIN (padrao 2019: usa ano > ANO_MIN).
 """
-import csv, datetime as dt, json, os, sys, time
+import csv, datetime as dt, json, os, sys, time, unicodedata
 import requests
 
 CHAVE = os.environ.get("CHAVE_CC", "745c5cd3-b907-45dd-a5ff-4a0de0c1d6b5")
@@ -36,12 +36,22 @@ HEADERS = {
     "Referer": "https://app.powerbi.com/",
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
 }
+
 # valores que a area informou antes (so para comparar no log)
 ANTIGO = {"enviados": {2020: 90, 2021: 149, 2022: 323, 2023: 363, 2024: 748, 2025: 779, 2026: 666},
           "reenvios": {2020: 58, 2021: 127, 2022: 55, 2023: 390, 2024: 77, 2025: 13, 2026: 14}}
+
 # Function do BI: 5 = grafico "Enviados" (contagem distinta); 2 = grafico "Reenvio" (contagem)
 CONSULTAS = [("enviados", "Envio", 5), ("reenvios", "Reenvio", 2)]
-CARDS = [("total_enviados", "Envio", "273f47dd1a7c249e6dd5"), ("total_reenvios", "Reenvio", "9e587ca338568ba4910c")]
+
+MESES = {"jan": 1, "fev": 2, "feb": 2, "mar": 3, "abr": 4, "apr": 4, "mai": 5, "may": 5, "jun": 6,
+         "jul": 7, "ago": 8, "aug": 8, "set": 9, "sep": 9, "out": 10, "oct": 10, "nov": 11, "dez": 12, "dec": 12}
+
+LOG = []
+def log(*a):
+    msg = " ".join(str(x) for x in a)
+    print(msg, flush=True)
+    LOG.append(msg)
 
 
 def http(metodo, url, corpo=None, tentativas=3):
@@ -49,7 +59,7 @@ def http(metodo, url, corpo=None, tentativas=3):
     for t in range(tentativas):
         try:
             r = requests.request(metodo, url, data=None if corpo is None else json.dumps(corpo), headers=HEADERS, timeout=120)
-            print(f"  {metodo} {url.split('/public/')[0].split('//')[1]}/public/{url.split('/public/')[1][:40]} -> HTTP {r.status_code}", flush=True)
+            log(f"  {metodo} {url.split('//')[1].split('?')[0][:95]} -> HTTP {r.status_code}")
             if r.status_code == 200:
                 return r.json()
             ultimo = f"HTTP {r.status_code}: {r.text[:300]}"
@@ -57,41 +67,50 @@ def http(metodo, url, corpo=None, tentativas=3):
                 break
         except Exception as e:
             ultimo = repr(e)
-            print("  erro de rede:", ultimo, flush=True)
+            log("  erro de rede:", ultimo)
         time.sleep(3 * (t + 1))
     raise RuntimeError(ultimo)
 
 
-def nivel_ano():
+def nivel(level):
+    """Nivel da hierarquia de datas de data_envio: 'Ano' ou 'Mês'."""
     return {"HierarchyLevel": {"Expression": {"Hierarchy": {"Expression": {"PropertyVariationSource": {
         "Expression": {"SourceRef": {"Source": "c"}}, "Name": "Variation", "Property": "data_envio"}},
-        "Hierarchy": "Hierarquia de datas"}}, "Level": "Ano"}}
+        "Hierarchy": "Hierarquia de datas"}}, "Level": level}}
 
 
-def corpo(model_id, dataset_id, tipo, funcao):
+def corpo(model_id, dataset_id, tipo, funcao, mensal=False):
+    select = [dict(nivel("Ano"), Name="Casa Civil Todos os Envios.data_envio.Variation.Hierarquia de datas.Ano",
+                   NativeReferenceName="data_envio Ano")]
+    if mensal:
+        select.append(dict(nivel("Mês"), Name="Casa Civil Todos os Envios.data_envio.Variation.Hierarquia de datas.Mês",
+                           NativeReferenceName="data_envio Mês"))
+    select.append({"Aggregation": {"Expression": {"Column": {"Expression": {"SourceRef": {"Source": "c"}},
+                                                             "Property": "numero_processo"}}, "Function": funcao},
+                   "Name": "CountNonNull(Casa Civil Todos os Envios.numero_processo)",
+                   "NativeReferenceName": "Contagem de numero_processo"})
     q = {"Version": 2,
          "From": [{"Name": "c", "Entity": "Casa Civil Todos os Envios", "Type": 0}],
-         "Select": [dict(nivel_ano(), Name="Casa Civil Todos os Envios.data_envio.Variation.Hierarquia de datas.Ano",
-                         NativeReferenceName="data_envio Ano"),
-                    {"Aggregation": {"Expression": {"Column": {"Expression": {"SourceRef": {"Source": "c"}}, "Property": "numero_processo"}},
-                                     "Function": funcao},
-                     "Name": "CountNonNull(Casa Civil Todos os Envios.numero_processo)", "NativeReferenceName": "Contagem de numero_processo"}],
-         "Where": [{"Condition": {"Comparison": {"ComparisonKind": 1, "Left": nivel_ano(), "Right": {"Literal": {"Value": f"{ANO_MIN}L"}}}}},
-                   {"Condition": {"In": {"Expressions": [{"Column": {"Expression": {"SourceRef": {"Source": "c"}}, "Property": "Tipo Atualizado"}}],
+         "Select": select,
+         "Where": [{"Condition": {"Comparison": {"ComparisonKind": 1, "Left": nivel("Ano"),
+                                                 "Right": {"Literal": {"Value": f"{ANO_MIN}L"}}}}},
+                   {"Condition": {"In": {"Expressions": [{"Column": {"Expression": {"SourceRef": {"Source": "c"}},
+                                                                     "Property": "Tipo Atualizado"}}],
                                          "Values": [[{"Literal": {"Value": f"'{tipo}'"}}]]}}}],
-         "OrderBy": [{"Direction": 1, "Expression": nivel_ano()}]}
+         "OrderBy": [{"Direction": 1, "Expression": nivel("Ano")}]}
     cmd = {"Query": q,
-           "Binding": {"Primary": {"Groupings": [{"Projections": [0, 1]}]},
+           "Binding": {"Primary": {"Groupings": [{"Projections": list(range(len(select)))}]},
                        "DataReduction": {"DataVolume": 4, "Primary": {"Window": {"Count": 1000}}}, "Version": 1},
            "ExecutionMetricsKind": 1}
     consulta = {"Query": {"Commands": [{"SemanticQueryDataShapeCommand": cmd}]}, "QueryId": ""}
     if dataset_id:
-        consulta["ApplicationContext"] = {"DatasetId": dataset_id, "Sources": [{"ReportId": "b905b135-7c4a-44a3-9f8b-341ad2370ec3", "VisualId": "2aa0fdb106bebb339d2f"}]}
+        consulta["ApplicationContext"] = {"DatasetId": dataset_id, "Sources": [
+            {"ReportId": "b905b135-7c4a-44a3-9f8b-341ad2370ec3", "VisualId": "2aa0fdb106bebb339d2f"}]}
     return {"version": "1.0.0", "queries": [consulta], "cancelQueries": [], "modelId": model_id}
 
 
 def decodificar(ds, n=2):
-    """Formato compacto do BI -> lista de linhas [ano, valor]. Trata repeticao (R) e nulos (O)."""
+    """Formato compacto do BI -> lista de linhas [col0, col1, ...]. Trata repeticao (R) e nulos (O)."""
     pH = ds.get("PH") or []
     if not pH:
         return []
@@ -118,59 +137,65 @@ def num(v):
     return int(float(v))
 
 
-def corpo_total(model_id, dataset_id, tipo, visual_id):
-    """Card (sem agrupar): contagem distinta de numero_processo, data_envio > 31/12/ANO_MIN, no Tipo informado."""
-    q = {"Version": 2,
-         "From": [{"Name": "c", "Entity": "Casa Civil Todos os Envios", "Type": 0}],
-         "Select": [{"Aggregation": {"Expression": {"Column": {"Expression": {"SourceRef": {"Source": "c"}}, "Property": "numero_processo"}},
-                                     "Function": 2},
-                     "Name": "Min(Casa Civil Todos os Envios.numero_processo)", "NativeReferenceName": "Contagem de numero_processo"}],
-         "Where": [{"Condition": {"Comparison": {"ComparisonKind": 1,
-                                                  "Left": {"Column": {"Expression": {"SourceRef": {"Source": "c"}}, "Property": "data_envio"}},
-                                                  "Right": {"DateSpan": {"Expression": {"Literal": {"Value": f"datetime'{ANO_MIN}-12-31T00:00:00'"}}, "TimeUnit": 5}}}}},
-                   {"Condition": {"In": {"Expressions": [{"Column": {"Expression": {"SourceRef": {"Source": "c"}}, "Property": "Tipo Atualizado"}}],
-                                         "Values": [[{"Literal": {"Value": f"'{tipo}'"}}]]}}}]}
-    cmd = {"Query": q, "Binding": {"Primary": {"Groupings": [{"Projections": [0]}]}, "Version": 1}, "ExecutionMetricsKind": 1}
-    consulta = {"Query": {"Commands": [{"SemanticQueryDataShapeCommand": cmd}]}, "QueryId": ""}
-    if dataset_id:
-        consulta["ApplicationContext"] = {"DatasetId": dataset_id, "Sources": [{"ReportId": "b905b135-7c4a-44a3-9f8b-341ad2370ec3", "VisualId": visual_id}]}
-    return {"version": "1.0.0", "queries": [consulta], "cancelQueries": [], "modelId": model_id}
-
-
-def ler_total(ds):
-    """Resposta de card: DM0[0].M0 (ou C[0])."""
-    linhas = (ds.get("PH") or [{}])[0].get("DM0") or []
-    if not linhas:
+def mes_num(v):
+    """'janeiro' / 'jan' / 'January' / 1 / '1' -> 1..12 (ou None)."""
+    if v is None:
         return None
-    v = linhas[0].get("M0", (linhas[0].get("C") or [None])[0])
-    return None if v is None else num(v)
+    if isinstance(v, (int, float)) or (isinstance(v, str) and v.strip().rstrip("L").isdigit()):
+        try:
+            m = int(float(str(v).strip().rstrip("L")))
+            return m if 1 <= m <= 12 else None
+        except ValueError:
+            return None
+    t = unicodedata.normalize("NFKD", str(v)).encode("ascii", "ignore").decode().lower().strip()
+    return MESES.get(t[:3])
 
 
-def corpo_data_ref(model_id, dataset_id):
-    """Cabecalho "Data de Referencia" do BI: tabela 'Data Referencia', coluna Data (mesma consulta do navegador)."""
-    sub = {"Version": 2, "From": [{"Name": "d", "Entity": "Data Referência", "Type": 0}],
-           "Select": [{"Column": {"Expression": {"SourceRef": {"Source": "d"}}, "Property": "Data"}, "Name": "Data Referência.Data"}],
-           "OrderBy": [{"Direction": 1, "Expression": {"Column": {"Expression": {"SourceRef": {"Source": "d"}}, "Property": "Data"}}}]}
-    q = {"Version": 2, "From": [{"Name": "q", "Expression": {"Subquery": {"Query": sub}}, "Type": 2}],
-         "Select": [{"Min": {"Expression": {"Column": {"Expression": {"SourceRef": {"Source": "q"}}, "Property": "Data Referência.Data"}}, "IncludeAllTypes": 1},
-                     "Name": "Min(expr.Data Referência.Data)"}]}
-    cmd = {"Query": q, "Binding": {"Primary": {"Groupings": [{"Projections": [0]}]}, "Version": 1}, "ExecutionMetricsKind": 1}
-    consulta = {"Query": {"Commands": [{"SemanticQueryDataShapeCommand": cmd}]}, "QueryId": ""}
-    if dataset_id:
-        consulta["ApplicationContext"] = {"DatasetId": dataset_id, "Sources": [{"ReportId": "b905b135-7c4a-44a3-9f8b-341ad2370ec3", "VisualId": "8e98b3375b6c7119aa1c"}]}
-    return {"version": "1.0.0", "queries": [consulta], "cancelQueries": [], "modelId": model_id}
+def dados_da_resposta(resp):
+    ds = resp["results"][0]["result"]["data"]["dsr"]["DS"][0]
+    return ds
 
 
-def ler_data(ds):
-    """Resposta da data de referencia: milissegundos desde 1970 em DM0/DM1 (M0 ou C[0]). Devolve 'AAAA-MM-DD'."""
-    for chave in ("DM0", "DM1"):
-        linhas = (ds.get("PH") or [{}])[0].get(chave) or []
-        if linhas:
-            v = linhas[0].get("M0", (linhas[0].get("C") or [None])[0])
-            if v is not None:
-                v = num(v)
-                return (dt.datetime(1970, 1, 1) + dt.timedelta(milliseconds=v)).strftime("%Y-%m-%d")
-    return None
+def consultar(host, model_id, dataset_id, tipo, funcao, mensal):
+    url = f"https://{host}/public/reports/querydata?synchronous=true"
+    resp = http("POST", url, corpo(model_id, dataset_id, tipo, funcao, mensal))
+    return decodificar(dados_da_resposta(resp), 3 if mensal else 2)
+
+
+def serie_anual(linhas):
+    return {num(a): num(v) for a, v in linhas if a is not None and v is not None}
+
+
+def serie_mensal(linhas):
+    """-> {ano: [12 valores]}. Levanta ValueError se algum mes nao for reconhecido."""
+    out = {}
+    for a, m, v in linhas:
+        if a is None or v is None:
+            continue
+        mm = mes_num(m)
+        if mm is None:
+            raise ValueError(f"mes nao reconhecido: {m!r}")
+        out.setdefault(num(a), [0] * 12)[mm - 1] += num(v)
+    return out
+
+
+def aparar(meses_por_ano):
+    """Ano corrente: corta ate o ultimo mes com dado (nao mostra meses futuros zerados)."""
+    out = {}
+    hoje = dt.date.today()
+    for ano, arr in meses_por_ano.items():
+        if ano == hoje.year:
+            ult = max([i for i, x in enumerate(arr) if x] or [hoje.month - 1])
+            arr = arr[: max(ult + 1, 1)]
+        out[str(ano)] = arr
+    return out
+
+
+def gravar_csv(nome, cab, linhas):
+    with open(os.path.join(SAIDA, nome), "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(cab)
+        w.writerows(linhas)
 
 
 def main():
@@ -185,59 +210,68 @@ def main():
             erros.append(f"{h}: {e}")
     if rel is None:
         sys.exit("Nao consegui abrir o relatorio:\n  " + "\n  ".join(erros))
-    modelo = (rel.get("models") or [{}])[0]
+    modelo = (rel.get("models") or [])[0]
     model_id, dataset_id = modelo.get("id"), modelo.get("dbName")
-    print(f"Relatorio '{modelo.get('displayName')}' | modelId {model_id} | ultima atualizacao {modelo.get('LastRefreshTime')}", flush=True)
+    ultima = modelo.get("LastRefreshTime")
+    log(f"Relatorio '{modelo.get('displayName')}' | modelId {model_id} | ultima atualizacao {ultima}")
     if not model_id:
         sys.exit("O relatorio nao informou o modelId.")
 
-    serie = {}
+    # 1) totais anuais (obrigatorio)
+    anual = {}
     for chave, tipo, funcao in CONSULTAS:
-        j = http("POST", f"https://{host}/public/reports/querydata?synchronous=true", corpo(model_id, dataset_id, tipo, funcao))
-        res = j["results"][0]["result"]["data"]
-        ds = res["dsr"]["DS"][0]
-        if "odata.error" in ds or "DataShapes" in res["dsr"]:
-            sys.exit(f"Erro do BI em '{tipo}': {json.dumps(res['dsr'])[:400]}")
-        linhas = decodificar(ds)
-        serie[chave] = {num(a): num(v) for a, v in linhas if a is not None and v is not None}
-        with open(f"{SAIDA}/{chave}.csv", "w", newline="", encoding="utf-8") as f:
-            w = csv.writer(f); w.writerow(["ano", chave]); w.writerows(sorted(serie[chave].items()))
-        print(f"  {chave}: {serie[chave]}", flush=True)
-
-    totais = {}
-    for chave, tipo, vid in CARDS:
         try:
-            j = http("POST", f"https://{host}/public/reports/querydata?synchronous=true", corpo_total(model_id, dataset_id, tipo, vid))
-            totais[chave] = ler_total(j["results"][0]["result"]["data"]["dsr"]["DS"][0])
-        except Exception as e:                      # o card e um complemento: sem ele o painel soma os anos
-            print(f"  aviso: nao consegui o card {chave}: {e}", flush=True)
-            totais[chave] = None
-        print(f"  {chave} (processos distintos): {totais[chave]}", flush=True)
+            anual[chave] = serie_anual(consultar(host, model_id, dataset_id, tipo, funcao, False))
+        except Exception as e:
+            sys.exit(f"Falha na consulta anual '{chave}': {e!r}. casa_civil.json NAO foi gravado.")
+        if not anual[chave]:
+            sys.exit(f"Consulta anual '{chave}' veio vazia. casa_civil.json NAO foi gravado.")
+        log(f"  {chave}: {dict(sorted(anual[chave].items()))}")
 
-    ref_bi = None
-    try:
-        j = http("POST", f"https://{host}/public/reports/querydata?synchronous=true", corpo_data_ref(model_id, dataset_id))
-        ref_bi = ler_data(j["results"][0]["result"]["data"]["dsr"]["DS"][0])
-    except Exception as e:                      # complemento: sem ele o painel usa a data da extracao
-        print(f"  aviso: nao consegui a data de referencia do BI: {e}", flush=True)
-    print(f"  data de referencia do BI: {ref_bi}", flush=True)
+    # 2) mes a mes (opcional: se falhar, o painel segue so com os totais anuais)
+    mensal = {}
+    for chave, tipo, funcao in CONSULTAS:
+        try:
+            m = serie_mensal(consultar(host, model_id, dataset_id, tipo, funcao, True))
+            if not m:
+                raise ValueError("consulta mensal vazia")
+            mensal[chave] = m
+            for ano, arr in sorted(m.items()):
+                ref = anual[chave].get(ano)
+                nota = "" if ref is None or sum(arr) == ref else f"  (soma dos meses {sum(arr)} != total do ano {ref}: processo que aparece em meses diferentes)"
+                log(f"  {chave} {ano} por mes: {arr}{nota}")
+        except Exception as e:
+            log(f"  AVISO: mes a mes de '{chave}' indisponivel ({e!r}). Painel fica sem o ritmo mensal.")
+            mensal = {}
+            break
 
-    anos = sorted(set(serie["enviados"]) | set(serie["reenvios"]))
-    if len(anos) < 2:
-        sys.exit(f"Resposta com menos de 2 anos ({anos}); nao gravei {DESTINO}.")
-    out = {"atualizado_em": dt.date.today().isoformat(), "ultima_atualizacao_bi": modelo.get("LastRefreshTime"),
-           "visual": "Processos Enviados / Reenvio por ano", "forma": "consulta-direta",
-           "data_referencia_bi": ref_bi,
-           "total_enviados": totais.get("total_enviados"), "total_reenvios": totais.get("total_reenvios"),
-           "enviados": {str(a): serie["enviados"].get(a, 0) for a in anos},
-           "reenvios": {str(a): serie["reenvios"].get(a, 0) for a in anos}}
-    with open(DESTINO + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, indent=1)
-    os.replace(DESTINO + ".tmp", DESTINO)
-    print(f"OK: {DESTINO} gravado, anos {anos[0]}-{anos[-1]}")
-    for t in ("enviados", "reenvios"):
-        dif = {a: (v, serie[t].get(a)) for a, v in ANTIGO[t].items() if serie[t].get(a) != v}
-        print(f"  {t}: {'igual ao valor antigo do painel' if not dif else 'mudou (antigo, BI): ' + str(dif)}")
+    saida = {
+        "atualizado_em": dt.date.today().isoformat(),
+        "ultima_atualizacao_bi": ultima,
+        "data_referencia_bi": (ultima or "")[:10] or None,
+        "visual": "Processos Enviados / Reenvio por ano",
+        "forma": "consulta-direta",
+        "enviados": {str(a): v for a, v in sorted(anual["enviados"].items())},
+        "reenvios": {str(a): v for a, v in sorted(anual["reenvios"].items())},
+    }
+    if mensal:
+        saida["enviados_mes"] = aparar(mensal["enviados"])
+        saida["reenvios_mes"] = aparar(mensal["reenvios"])
+    with open(DESTINO, "w", encoding="utf-8") as f:
+        json.dump(saida, f, ensure_ascii=False, indent=2)
+    gravar_csv("enviados.csv", ["ano", "enviados"], sorted(anual["enviados"].items()))
+    gravar_csv("reenvios.csv", ["ano", "reenvios"], sorted(anual["reenvios"].items()))
+    if mensal:
+        for chave in ("enviados", "reenvios"):
+            gravar_csv(f"{chave}_mes.csv", ["ano", "mes", chave],
+                       [(a, i + 1, v) for a, arr in sorted(mensal[chave].items()) for i, v in enumerate(arr)])
+    anos = sorted(anual["enviados"])
+    log(f"OK: {DESTINO} gravado, anos {anos[0]}-{anos[-1]}" + (" (com mes a mes)" if mensal else " (sem mes a mes)"))
+    for chave in ("enviados", "reenvios"):
+        igual = {k: v for k, v in anual[chave].items()} == ANTIGO[chave]
+        log(f"  {chave}: " + ("igual ao valor antigo do painel" if igual else "DIFERENTE do valor antigo do painel"))
+    with open(os.path.join(SAIDA, "log.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(LOG) + "\n")
 
 
 if __name__ == "__main__":
