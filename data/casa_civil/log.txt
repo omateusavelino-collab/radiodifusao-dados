@@ -5,7 +5,21 @@ Relatorio 'processos_SEI_casa_civil_Externo' | modelId 7105094 | ultima atualiza
   POST wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/querydata -> HTTP 200
   reenvios: {2020: 58, 2021: 127, 2022: 55, 2023: 390, 2024: 77, 2025: 13, 2026: 14}
   POST wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/querydata -> HTTP 200
-  AVISO: mes a mes de 'enviados' indisponivel (ValueError('mes nao reconhecido: 0')). Painel fica sem o ritmo mensal.
-OK: data/casa_civil.json gravado, anos 2020-2026 (sem mes a mes)
+  enviados 2020 por mes: [29, 2, 1, 1, 2, 0, 4, 24, 5, 5, 5, 12]
+  enviados 2021 por mes: [9, 3, 8, 24, 8, 15, 17, 2, 47, 12, 0, 4]
+  enviados 2022 por mes: [15, 3, 7, 34, 35, 9, 2, 45, 46, 42, 17, 68]
+  enviados 2023 por mes: [0, 1, 14, 11, 65, 53, 29, 21, 46, 22, 78, 23]
+  enviados 2024 por mes: [98, 59, 45, 101, 65, 66, 57, 52, 74, 72, 59, 0]
+  enviados 2025 por mes: [81, 97, 76, 42, 63, 65, 77, 41, 91, 92, 45, 9]
+  enviados 2026 por mes: [82, 18, 73, 108, 91, 8, 44, 100, 1, 74, 67, 0]
+  POST wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/querydata -> HTTP 200
+  reenvios 2020 por mes: [15, 4, 0, 0, 1, 0, 2, 0, 0, 25, 4, 8]  (soma dos meses 59 != total do ano 58: processo que aparece em meses diferentes)
+  reenvios 2021 por mes: [7, 0, 2, 7, 1, 10, 1, 0, 75, 31, 0, 1]  (soma dos meses 135 != total do ano 127: processo que aparece em meses diferentes)
+  reenvios 2022 por mes: [9, 0, 1, 10, 10, 0, 0, 3, 13, 1, 0, 9]  (soma dos meses 56 != total do ano 55: processo que aparece em meses diferentes)
+  reenvios 2023 por mes: [0, 0, 2, 9, 57, 97, 14, 48, 116, 5, 15, 28]  (soma dos meses 391 != total do ano 390: processo que aparece em meses diferentes)
+  reenvios 2024 por mes: [26, 2, 1, 19, 10, 2, 2, 1, 1, 9, 3, 2]  (soma dos meses 78 != total do ano 77: processo que aparece em meses diferentes)
+  reenvios 2025 por mes: [2, 2, 0, 1, 1, 1, 1, 0, 2, 3, 0, 0]
+  reenvios 2026 por mes: [0, 0, 0, 2, 6, 4, 0, 1, 0, 0, 1, 0]
+OK: data/casa_civil.json gravado, anos 2020-2026 (com mes a mes)
   enviados: igual ao valor antigo do painel
   reenvios: igual ao valor antigo do painel
