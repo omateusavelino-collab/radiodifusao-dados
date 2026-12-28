@@ -39,6 +39,7 @@ TABELA: Migração OC e OT para FM
     cnpj
     Processo
     DescricaoRazao
+    Ibge
 
 TABELA: Docs Hist-Outorgas
     Origem
@@ -132,6 +133,7 @@ TABELA: IBGE
     FX_FRONTEIRA
     REGIAO
     pop_2022
+    Chave IBGE
 
 TABELA: rep_srd_canal
     SiglaServico
