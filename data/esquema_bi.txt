@@ -177,7 +177,38 @@ TABELA: Outorgas Join Brasil
     Status_state
     Data Licenciamento Ajustada
     Tipo
-    Docs Hist-Outorgas PDB.Data_DOU_Documento
+    Docs Hist-Outorgas PDB Ajustado.Data_DOU_Documento
+
+TABELA: Docs Hist-Outorgas PDB Ajustado
+    Origem
+    id
+    NumDocumento
+    Fistel
+    Processo
+    Ibge
+    UF
+    Municipio
+    cnpj
+    Entidade
+    Servico
+    Finalidade
+    Status_state
+    Status_Valido
+    DescricaoRazao
+    DescricaoTipoDocumento
+    Data_DOU_Documento
+    CodOrgao
+    dt_referencia
+    Novas Outorgas de RTV
+    Digitalizacao TVD
+    Novas Outorgas de RTR
+    Novas outorgas de TVs
+    Novas outorgas de Rádios
+    Primarização de Outorgas
+    Transferência
+    Renovação
+    Novas Consignações da União para o Serviço de RTV
+    Novas Consignações da União para o Serviço de TV
 
 TABELA: Docs Hist-Outorgas PDB
     Origem
@@ -199,6 +230,7 @@ TABELA: Docs Hist-Outorgas PDB
     Data_DOU_Documento
     CodOrgao
     dt_referencia
+    processo_PDB
     Novas Outorgas de RTV
     Digitalizacao TVD
     Novas Outorgas de RTR
